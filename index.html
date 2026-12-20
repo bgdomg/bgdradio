@@ -32,6 +32,7 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 #reco:empty{display:none}
 .reco{display:flex;align-items:center;gap:10px;padding:10px 12px}
 .reco .nm small{color:var(--m)}
+.sug{color:rgba(34,240,255,.85);font-weight:600}
 .row{display:flex;align-items:center;gap:12px;padding:8px 6px 8px 10px;min-height:60px;margin-bottom:8px;cursor:pointer}
 .nm{flex:1;min-width:0}.nm div{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none;color:var(--cy);background:rgba(34,240,255,.12);border:1px solid rgba(34,240,255,.5);box-shadow:0 0 12px rgba(34,240,255,.35)}
@@ -60,8 +61,8 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
  <div class="top"><h1>bgdRadio</h1><div style="display:flex;gap:8px"><button class="ib g" id="sqi" aria-label="Caută"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><button class="ib g" data-open="se" aria-label="Setări">⚙</button></div></div>
  <input id="q" class="g" placeholder="Caută stații" aria-label="Caută stații" hidden>
  <button id="sur"></button>
- <button class="sel g" data-open="co"><span style="flex:1"><small>Țara</small><b id="cn"></b></span>⌄</button>
  <div class="tabs g"><button data-tab="1">Favorite<span id="fc" class="badge"></span></button><button data-tab="0">Categorii</button><button data-tab="2">Recente</button></div>
+ <div id="countrySlot"></div>
  <div id="c"></div>
  <div id="reco"></div>
 </div>
@@ -75,10 +76,11 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 <script>
 const $=s=>document.querySelector(s),A=$('#a');
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-const S={cc:LS('cc','RO'),cn:LS('cn','Romania'),world:LS('world',false),auto:LS('auto',false),surCat:LS('surcat','Toate'),fav:LS('fav',[]),rec:LS('rec',[]),last:LS('last',null),tab:LS('fav',[]).length?1:0,cat:null,list:[],busy:false,cur:null,reco:null};
+const S={cc:LS('cc','RO'),cn:LS('cn','Romania'),world:LS('world',false),auto:LS('auto',false),surCat:LS('surcat','Toate'),fav:LS('fav',[]),rec:LS('rec',[]),last:LS('last',null),tab:LS('fav',[]).length?1:0,cat:null,list:[],busy:false,cur:null,reco:[]};
 let surToken=0,surTimer=null,surTries=0,surSeen=new Set(),searchTimer=null,searchToken=0;
 const SV=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
 const api=async p=>{for(const s of SV){try{const r=await fetch(s+p);if(r.ok)return await r.json()}catch(e){}}throw Error('api')};
+const shortCountry=c=>{const x=(c||'').toLowerCase().trim();return (x==='the united states of america'||x==='united states of america'||x==='united states'||x==='usa')?'USA':(c||'')};
 const norm=a=>a.filter(s=>s.url_resolved&&s.url_resolved.startsWith('https')&&s.name&&s.name.trim()).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved,fav:(s.favicon||'').replace(/^http:/,'https:'),country:s.country||'',cc:s.countrycode||''}));
 const CM=new Map();
 async function loadCountries(){try{const cs=await api('/json/countries?hidebroken=true');(cs||[]).forEach(c=>{if(c.name&&c.iso_3166_1)CM.set(c.name.toLowerCase().trim(),c.iso_3166_1)})}catch(e){}}
@@ -124,7 +126,7 @@ const CATS=[['Muzică','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/
 const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COL=['#FF4D8D','#22F0FF','#B26BFF','#39FFB0','#FFD23F'],M=new Map();
 const logo=(s,z=44)=>`<div class="logo" style="--c:${COL[[...s.name].reduce((a,x)=>a+x.charCodeAt(0),0)%5]};width:${z}px;height:${z}px"><b>${E(s.name[0]).toUpperCase()}</b>${s.fav?`<img src="${E(s.fav)}" alt="" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:''}</div>`;
-const row=s=>{M.set(s.id,s);const f=S.fav.some(x=>x.id==s.id);return`<div class="row g" data-id="${E(s.id)}">${logo(s)}<div class="nm"><div>${E(s.name)}</div><small>${flag(s)?flag(s)+' ':''}${E(s.country)}</small></div><button class="ib" data-f="${E(s.id)}" aria-label="Favorit" style="color:${f?'var(--pk)':'var(--m)'}">${f?'♥':'♡'}</button><span class="pl">▶</span></div>`};
+const row=s=>{M.set(s.id,s);const f=S.fav.some(x=>x.id==s.id);return`<div class="row g" data-id="${E(s.id)}">${logo(s)}<div class="nm"><div>${E(s.name)}</div><small>${flag(s)?flag(s)+' ':''}${E(shortCountry(s.country))}</small></div><button class="ib" data-f="${E(s.id)}" aria-label="Favorit" style="color:${f?'var(--pk)':'var(--m)'}">${f?'♥':'♡'}</button><span class="pl">▶</span></div>`};
 function render(){
  const q=$('#q').value.trim().toLowerCase();let h='';
  if(S.tab==0&&!S.cat&&!q)h=`<div class="grid">${CATS.map(c=>`<button class="cat g" data-cat="${c[0]}" style="--c:${c[2]}66;--k:${c[2]}"><svg viewBox="0 0 24 24">${c[1]}</svg>${c[0]}</button>`).join('')}</div>`;
@@ -132,9 +134,11 @@ function render(){
   if(q&&S.tab==0)l=l.filter(s=>((s.name||'')+' '+(s.country||'')).toLowerCase().includes(q));
   const empty=S.tab==1?'Nicio stație la favorite. Apasă ♥ lângă o stație.':S.tab==2?'Nicio stație recentă.':'Nicio stație aici.';
   h=(S.tab==0&&S.cat?`<button class="back" data-back><span class="bi">‹</span><span>Înapoi la categorii<small>${E(S.cat)}</small></span></button>`:'')+(S.tab==0&&S.busy?'<p class="mu">Se încarcă…</p>':l.length?l.map(row).join(''):`<p class="mu">${empty}</p>`)}
- $('#c').innerHTML=h;$('#cn').textContent=S.cn;$('#fc').textContent=S.fav.length?' '+S.fav.length:'';
+ $('#countrySlot').innerHTML=S.tab==0?'<button class="sel g" data-open="co" style="width:100%"><span style="flex:1"><small>Țara</small><b id="cn"></b></span>⌄</button>':'';
+ const cn=$('#cn');if(cn)cn.textContent=S.cn;
+ $('#c').innerHTML=h;$('#fc').textContent=S.fav.length?' '+S.fav.length:'';
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==S.tab));
- if(S.tab==0&&!S.cat&&!q){renderReco();if(!S.reco&&!recoLoading)loadReco()}
+ if(S.tab==0&&!S.cat&&!q){renderReco();if(!S.reco.length&&!recoLoading)loadReco()}
  else $('#reco').innerHTML='';
 }
 async function loadCat(n){S.cat=n;S.busy=true;S.list=[];render();const c=CATS.find(x=>x[0]==n);try{S.list=c&&c[3]?await byTags(S.cc,c[3]):await topSt(S.cc)}catch(e){S.list=[]}S.busy=false;render()}
@@ -156,17 +160,20 @@ function doSearch(){
 // Recomandare random afișată sub gridul de categorii.
 let recoLoading=false;
 async function loadReco(){
- if(recoLoading||S.reco)return;
+ if(recoLoading||S.reco.length)return;
  recoLoading=true;
- $('#reco').innerHTML='<div class="reco g"><span class="mu">Caut o recomandare…</span></div>';
- const s=await rnd(S.cc);
- S.reco=s||null;recoLoading=false;renderReco();
+ $('#reco').innerHTML='<div class="reco g"><span class="mu">Caut sugestii…</span></div>';
+ const out=[];
+ for(let i=0;i<2;i++){
+  const s=await rnd(S.cc);
+  if(s&&!out.some(x=>x.id==s.id)){out.push(s);surSeen.add(s.id)}
+ }
+ S.reco=out;recoLoading=false;renderReco();
 }
 function renderReco(){
  const box=$('#reco');
- if(S.tab!=0||S.cat||$('#q').value.trim()||!S.reco){box.innerHTML='';return}
- const s=S.reco;M.set(s.id,s);
- box.innerHTML=`<div class="reco g" data-rec="${E(s.id)}">${logo(s,40)}<div class="nm"><div>${E(s.name)}</div><small>${flag(s)?flag(s)+' ':''}${E(s.country)} · recomandată</small></div><span class="pl">▶</span></div>`;
+ if(S.tab!=0||S.cat||$('#q').value.trim()||!S.reco.length){box.innerHTML='';return}
+ box.innerHTML=S.reco.map(s=>{M.set(s.id,s);return`<div class="reco g" data-rec="${E(s.id)}">${logo(s,40)}<div class="nm"><div>${E(s.name)}</div><small>${flag(s)?flag(s)+' ':''}${E(shortCountry(s.country))} · <span class="sug">sugestie</span></small></div><span class="pl">▶</span></div>`}).join('');
 }
 function meta(s){if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:s.country,artwork:s.fav?[{src:s.fav}]:[]});navigator.mediaSession.setActionHandler('play',()=>A.play());navigator.mediaSession.setActionHandler('pause',()=>A.pause())}
 function mini(msg){
@@ -240,11 +247,11 @@ function sett(){
 document.addEventListener('click',e=>{const t=e.target.closest('[data-f],[data-mf],[data-cat],[data-back],[data-id],[data-tab],[data-cc],[data-open],[data-close],[data-w],[data-sc],[data-rec],#auto');if(!t)return;const d=t.dataset;
  if(d.f){toggleFav(M.get(d.f));if(S.tab!=1)render()}
  else if(d.mf){toggleFav(M.get(d.mf)||S.cur)}
- else if(d.rec){const s=M.get(d.rec);if(s){play(s);S.reco=null;$('#reco').innerHTML='';loadReco()}}
+ else if(d.rec){const s=M.get(d.rec);if(s){play(s);S.reco=[];$('#reco').innerHTML='';loadReco()}}
  else if(d.cat){searchToken++;$('#q').value='';$('#q').hidden=true;loadCat(d.cat)}else if('back' in d){S.cat=null;render()}
  else if(d.id)play(M.get(d.id));
  else if(d.tab){searchToken++;S.tab=+d.tab;render()}
- else if(d.cc){searchToken++;S.cc=d.cc;S.cn=d.cn;save('cc',S.cc);save('cn',S.cn);S.cat=null;S.reco=null;t.closest('.ov').hidden=true;render()}
+ else if(d.cc){searchToken++;S.cc=d.cc;S.cn=d.cn;save('cc',S.cc);save('cn',S.cn);S.cat=null;S.reco=[];t.closest('.ov').hidden=true;render()}
  else if(d.open){$('#'+d.open).hidden=false;if(d.open=='co')drawC();else sett()}
  else if('close' in d)t.closest('.ov').hidden=true;
  else if(d.w){S.world=d.w==1;save('world',S.world);sett()}
