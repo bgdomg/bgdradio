@@ -80,15 +80,18 @@ const S={cc:LS('cc','RO'),cn:LS('cn','Romania'),world:LS('world',false),auto:LS(
 let surToken=0,surTimer=null,surTries=0,surSeen=new Set(),searchTimer=null,searchToken=0;
 const SV=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
 const api=async p=>{for(const s of SV){try{const r=await fetch(s+p);if(r.ok)return await r.json()}catch(e){}}throw Error('api')};
-const shortCountry=c=>{const x=(c||'').toLowerCase().trim();return (x==='the united states of america'||x==='united states of america'||x==='united states'||x==='usa')?'USA':(c||'')};
+const shortCountry=c=>{const x=(c||'').toLowerCase().trim();return ['the united states of america','united states of america','united states','usa','us'].includes(x)?'USA':(['england','united kingdom','great britain','ireland','uk'].includes(x)?'UK':(c||''))};
 const norm=a=>a.filter(s=>s.url_resolved&&s.url_resolved.startsWith('https')&&s.name&&s.name.trim()).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved,fav:(s.favicon||'').replace(/^http:/,'https:'),country:s.country||'',cc:s.countrycode||''}));
 const CM=new Map();
 async function loadCountries(){try{const cs=await api('/json/countries?hidebroken=true');(cs||[]).forEach(c=>{if(c.name&&c.iso_3166_1)CM.set(c.name.toLowerCase().trim(),c.iso_3166_1)})}catch(e){}}
+// Mapă statică: steagul trebuie să apară încă de la prima randare, înainte
+// ca loadCountries() să fi terminat de încărcat numele țărilor de la API.
+const FALLBACK={'usa':'US','us':'US','the united states of america':'US','united states of america':'US','united states':'US','uk':'GB','united kingdom':'GB','england':'GB','great britain':'GB','ireland':'IE','romania':'RO','germany':'DE','france':'FR','italy':'IT','spain':'ES','canada':'CA','australia':'AU','poland':'PL','netherlands':'NL','switzerland':'CH','austria':'AT','belgium':'BE','sweden':'SE','norway':'NO','denmark':'DK','finland':'FI','ukraine':'UA','russia':'RU','turkey':'TR','greece':'GR','portugal':'PT','mexico':'MX','brazil':'BR','argentina':'AR','japan':'JP','india':'IN','china':'CN'};
 const flag=s=>{
  if(!s)return '';
  let cc=s.cc||'';
- const key=(s.country||'').toLowerCase().trim();
- if(!cc&&key)cc=CM.get(key)||({'romania':'RO','united states':'US','united kingdom':'GB','germany':'DE','france':'FR','italy':'IT','spain':'ES','canada':'CA','australia':'AU','poland':'PL','netherlands':'NL','switzerland':'CH','austria':'AT','belgium':'BE','sweden':'SE','norway':'NO','denmark':'DK','finland':'FI','ukraine':'UA','russia':'RU','turkey':'TR','greece':'GR','portugal':'PT','ireland':'IE','mexico':'MX','brazil':'BR','argentina':'AR','japan':'JP','india':'IN','china':'CN'}[key]||'');
+ const raw=(s.country||'').toLowerCase().trim(),key=shortCountry(s.country).toLowerCase().trim();
+ if(!cc&&(raw||key))cc=CM.get(raw)||FALLBACK[key]||FALLBACK[raw]||'';
  if(!cc&&s.country==S.cn)cc=S.cc;
  return /^[A-Za-z]{2}$/.test(cc)?String.fromCodePoint(...[...cc.toUpperCase()].map(c=>127397+c.charCodeAt(0))):'';
 };
