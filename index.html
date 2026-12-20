@@ -39,6 +39,7 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 #mini{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:456px;margin:auto;height:72px;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:20px;border-color:rgba(255,61,203,.55);box-shadow:0 0 22px rgba(255,61,203,.3)}
 #mini .mi{display:flex;align-items:center;gap:12px;flex:1;min-width:0}#mini small{color:#FF8FD8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mif{width:40px;height:40px;border-radius:20px;flex:none;display:grid;place-items:center;font-size:23px;line-height:1;background:rgba(255,77,141,.12);border:1px solid rgba(255,77,141,.35)}
+.fl{display:inline-block;min-width:19px;font-size:14px;vertical-align:-1px}
 #pp{width:48px;height:48px;border-radius:24px;color:#0A0716;font-size:20px;background:linear-gradient(135deg,#22F0FF,#B26BFF);box-shadow:0 0 18px rgba(34,240,255,.55)}
 .ov{position:fixed;inset:0;z-index:5;overflow:auto;background:#070612}.ov[hidden],#mini[hidden]{display:none}
 .cr{display:block;width:100%;text-align:left;padding:14px 12px;border-radius:13px;font-size:16px}.cr.on{background:rgba(34,240,255,.14);color:#E9FDFF;font-weight:600}
@@ -71,10 +72,15 @@ let surToken=0,surTimer=null,surTries=0,surSeen=new Set();
 const SV=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
 const api=async p=>{for(const s of SV){try{const r=await fetch(s+p);if(r.ok)return await r.json()}catch(e){}}throw Error('api')};
 const norm=a=>a.filter(s=>s.url_resolved&&s.url_resolved.startsWith('https')&&s.name&&s.name.trim()).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved,fav:(s.favicon||'').replace(/^http:/,'https:'),country:s.country||'',cc:s.countrycode||''}));
+const CM=new Map();
+async function loadCountries(){try{const cs=await api('/json/countries?hidebroken=true');(cs||[]).forEach(c=>{if(c.name&&c.iso_3166_1)CM.set(c.name.toLowerCase().trim(),c.iso_3166_1)})}catch(e){}}
 const flag=s=>{
+ if(!s)return '';
  let cc=s.cc||'';
- if(!cc&&s.country)cc=s.country==S.cn?S.cc:({Romania:'RO','United States':'US','United Kingdom':'GB',Germany:'DE',France:'FR',Italy:'IT',Spain:'ES',Canada:'CA',Australia:'AU',Poland:'PL',Netherlands:'NL',Switzerland:'CH',Austria:'AT',Belgium:'BE',Sweden:'SE',Norway:'NO',Denmark:'DK',Finland:'FI',Ukraine:'UA',Russia:'RU',Turkey:'TR',Greece:'GR',Portugal:'PT',Ireland:'IE',Mexico:'MX',Brazil:'BR',Argentina:'AR',Japan:'JP',India:'IN',China:'CN'}[s.country]||'');
- return cc.length===2?String.fromCodePoint(...[...cc.toUpperCase()].map(c=>127397+c.charCodeAt(0))):'';
+ const key=(s.country||'').toLowerCase().trim();
+ if(!cc&&key)cc=CM.get(key)||({'romania':'RO','united states':'US','united kingdom':'GB','germany':'DE','france':'FR','italy':'IT','spain':'ES','canada':'CA','australia':'AU','poland':'PL','netherlands':'NL','switzerland':'CH','austria':'AT','belgium':'BE','sweden':'SE','norway':'NO','denmark':'DK','finland':'FI','ukraine':'UA','russia':'RU','turkey':'TR','greece':'GR','portugal':'PT','ireland':'IE','mexico':'MX','brazil':'BR','argentina':'AR','japan':'JP','india':'IN','china':'CN'}[key]||'');
+ if(!cc&&s.country==S.cn)cc=S.cc;
+ return /^[A-Za-z]{2}$/.test(cc)?String.fromCodePoint(...[...cc.toUpperCase()].map(c=>127397+c.charCodeAt(0))):'';
 };
 // Parametru unic: fără el API-ul Radio Browser ignoră order=random și
 // returnează aceeași listă (răspuns cached), deci butonul alegea mereu aceeași stație.
@@ -110,7 +116,7 @@ const CATS=[['Muzică','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/
 const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COL=['#FF4D8D','#22F0FF','#B26BFF','#39FFB0','#FFD23F'],M=new Map();
 const logo=(s,z=44)=>`<div class="logo" style="--c:${COL[[...s.name].reduce((a,x)=>a+x.charCodeAt(0),0)%5]};width:${z}px;height:${z}px"><b>${E(s.name[0]).toUpperCase()}</b>${s.fav?`<img src="${E(s.fav)}" alt="" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:''}</div>`;
-const row=s=>{M.set(s.id,s);const f=S.fav.some(x=>x.id==s.id);return`<div class="row g" data-id="${E(s.id)}">${logo(s)}<div class="nm"><div>${E(s.name)}</div><small>${E(s.country)}</small></div><button class="ib" data-f="${E(s.id)}" aria-label="Favorit" style="color:${f?'var(--pk)':'var(--m)'}">${f?'♥':'♡'}</button><span class="pl">▶</span></div>`};
+const row=s=>{M.set(s.id,s);const f=S.fav.some(x=>x.id==s.id);return`<div class="row g" data-id="${E(s.id)}">${logo(s)}<div class="nm"><div>${E(s.name)}</div><small>${flag(s)?flag(s)+' ':''}${E(s.country)}</small></div><button class="ib" data-f="${E(s.id)}" aria-label="Favorit" style="color:${f?'var(--pk)':'var(--m)'}">${f?'♥':'♡'}</button><span class="pl">▶</span></div>`};
 function render(){
  const q=$('#q').value.trim().toLowerCase();let h='';
  if(S.tab==0&&!S.cat&&!q)h=`<div class="grid">${CATS.map(c=>`<button class="cat g" data-cat="${c[0]}" style="--c:${c[2]}66;--k:${c[2]}"><svg viewBox="0 0 24 24">${c[1]}</svg>${c[0]}</button>`).join('')}</div>`;
@@ -125,7 +131,7 @@ function mini(msg){
  const m=$('#mini');if(!S.cur){m.hidden=true;return}
  m.hidden=false;
  const s=S.cur,f=S.fav.some(x=>x.id==s.id);
- m.querySelector('.mi').innerHTML=logo(s)+`<div class="nm"><div>${E(s.name)}</div><small>${flag(s)?flag(s)+' · ':''}${msg||(A.paused?'În pauză':'Se redă acum')}</small></div><button class="mif" data-mf="${E(s.id)}" aria-label="Favorit" style="color:${f?'var(--pk)':'var(--m)'}">${f?'♥':'♡'}</button>`;
+ m.querySelector('.mi').innerHTML=logo(s)+`<div class="nm"><div>${E(s.name)}</div><small><span class="fl">${flag(s)}</span>${msg||(A.paused?'În pauză':'Se redă acum')}</small></div><button class="mif" data-mf="${E(s.id)}" aria-label="Favorit" style="color:${f?'var(--pk)':'var(--m)'}">${f?'♥':'♡'}</button>`;
  $('#pp').textContent=A.paused?'▶':'⏸';
 }
 function toggleFav(s){if(!s)return;S.fav=S.fav.some(x=>x.id==s.id)?S.fav.filter(x=>x.id!=s.id):[s,...S.fav];save('fav',S.fav);mini();if(S.tab==1)render()}
@@ -162,7 +168,7 @@ async function pickSurprise(token){
 $('#sur').onclick=()=>{clearTimeout(surTimer);surSeen=new Set();surTries=0;surToken++;pickSurprise(surToken)};
 let CO=null;
 async function drawC(){if(!CO){$('#cl').innerHTML='<p class="mu">Se încarcă…</p>';try{CO=(await api('/json/countries?hidebroken=true')).filter(c=>c.iso_3166_1&&c.stationcount>0).sort((a,b)=>a.name.localeCompare(b.name))}catch(e){$('#cl').innerHTML='<p class="mu">Fără conexiune.</p>';return}}
- const q=$('#cq').value.toLowerCase();$('#cl').innerHTML=CO.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<button class="cr${c.iso_3166_1==S.cc?' on':''}" data-cc="${c.iso_3166_1}" data-cn="${E(c.name)}">${E(c.name)}</button>`).join('')}
+ const q=$('#cq').value.toLowerCase();$('#cl').innerHTML=CO.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<button class="cr${c.iso_3166_1==S.cc?' on':''}" data-cc="${c.iso_3166_1}" data-cn="${E(c.name)}">${flag({cc:c.iso_3166_1})} ${E(c.name)}</button>`).join('')}
 function sett(){
  document.querySelectorAll('[data-w]').forEach(b=>b.classList.toggle('on',(b.dataset.w==1)==S.world));
  $('#auto').classList.toggle('on',S.auto);$('#auto').setAttribute('aria-checked',S.auto);
@@ -184,7 +190,7 @@ $('#sqi').onclick=()=>{const q=$('#q');q.hidden=!q.hidden;if(q.hidden){q.value='
 $('#q').oninput=()=>{if($('#q').value.trim()&&S.tab==0&&!S.cat)loadCat('Toate');else render()};
 $('#cq').oninput=drawC;
 if(S.auto&&S.last){S.cur=S.last;A.src=S.last.url;A.play().catch(()=>{});mini();meta(S.last)}
-render();
+render();loadCountries();
 if('serviceWorker' in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
