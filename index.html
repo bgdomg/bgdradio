@@ -257,6 +257,12 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-f],[data-m
  else if(d.w){S.world=d.w==1;save('world',S.world);sett()}
  else if(d.sc){S.surCat=d.sc;save('surcat',S.surCat);sett()}
  else if(t.id=='auto'){S.auto=!S.auto;save('auto',S.auto);sett()}});
+// Închide automat căutarea când atingi în afara câmpului, ca să elibereze ecranul.
+document.addEventListener('click',e=>{
+ const q=$('#q');
+ if(q.hidden||e.target.closest('#q,#sqi'))return;
+ q.hidden=true;q.value='';doSearch();
+});
 $('#sqi').onclick=()=>{const q=$('#q');q.hidden=!q.hidden;if(q.hidden){q.value='';doSearch()}else q.focus()};
 $('#q').oninput=doSearch;
 $('#cq').oninput=drawC;
