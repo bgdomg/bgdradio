@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>bgdRadio</title>
+<meta name="theme-color" content="#070612">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--t:#F2F4FF;--m:#A9B0D0;--cy:#22F0FF;--vi:#B26BFF;--pk:#FF4D8D}
+body{font-family:Inter,system-ui,-apple-system,sans-serif;color:var(--t);min-height:100vh;background:radial-gradient(420px 360px at 100% 0,rgba(255,61,203,.38),transparent 65%),radial-gradient(460px 380px at 0 52%,rgba(34,240,255,.22),transparent 65%),radial-gradient(460px 380px at 100% 100%,rgba(140,80,255,.34),transparent 65%),#070612;background-attachment:fixed}
+.wrap{max-width:480px;margin:auto;padding:max(16px,env(safe-area-inset-top)) 16px 120px;display:flex;flex-direction:column;gap:12px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+.g{background:rgba(255,255,255,.07);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.14);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.35)}
+h1{font-size:30px;text-shadow:0 0 18px rgba(34,240,255,.55)}h2{font-size:22px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.ib{width:44px;height:44px;border-radius:22px;font-size:20px;display:grid;place-items:center;flex:none}
+input{font:inherit;color:var(--t);width:100%;height:48px;padding:0 14px;outline:0}input::placeholder{color:var(--m)}
+#sur{height:64px;border-radius:20px;font-size:18px;font-weight:700;color:#0A0716;background:linear-gradient(90deg,#22F0FF,#B26BFF 55%,#FF3DCB);box-shadow:0 0 24px rgba(178,107,255,.6),0 0 54px rgba(255,61,203,.3)}
+.sel{display:flex;align-items:center;gap:12px;height:56px;padding:0 14px;text-align:left;width:100%}
+small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:15px}
+.tabs button{flex:1;height:34px;border-radius:11px;color:var(--m);font-weight:600;border:1px solid transparent}
+.tabs .on{background:rgba(34,240,255,.16);border-color:rgba(34,240,255,.65);color:#E9FDFF;box-shadow:0 0 14px rgba(34,240,255,.35)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cat{height:84px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-weight:600;border-color:var(--c)}
+.cat svg{width:24px;height:24px;fill:none;stroke:var(--k);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px var(--k))}
+.row{display:flex;align-items:center;gap:12px;padding:8px 6px 8px 10px;min-height:60px;margin-bottom:8px;cursor:pointer}
+.nm{flex:1;min-width:0}.nm div{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none;color:var(--cy);background:rgba(34,240,255,.12);border:1px solid rgba(34,240,255,.5);box-shadow:0 0 12px rgba(34,240,255,.35)}
+.logo{position:relative;border-radius:13px;overflow:hidden;display:grid;place-items:center;flex:none;color:#0A0716;font-size:20px;background:linear-gradient(135deg,var(--c),rgba(255,255,255,.35))}
+.logo img{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#F2F4FF;padding:4px}.logo.ok img{display:block}
+.back{color:var(--cy);font-weight:600;padding:4px 0;text-align:left}
+#mini{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:456px;margin:auto;height:72px;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:20px;border-color:rgba(255,61,203,.55);box-shadow:0 0 22px rgba(255,61,203,.3)}
+#mini .mi{display:flex;align-items:center;gap:12px;flex:1;min-width:0}#mini small{color:#FF8FD8}
+#pp{width:48px;height:48px;border-radius:24px;color:#0A0716;font-size:20px;background:linear-gradient(135deg,#22F0FF,#B26BFF);box-shadow:0 0 18px rgba(34,240,255,.55)}
+.ov{position:fixed;inset:0;z-index:5;overflow:auto;background:#070612}.ov[hidden],#mini[hidden]{display:none}
+.cr{display:block;width:100%;text-align:left;padding:14px 12px;border-radius:13px;font-size:16px}.cr.on{background:rgba(34,240,255,.14);color:#E9FDFF;font-weight:600}
+.box{padding:16px;display:flex;flex-direction:column;gap:12px;border-radius:20px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.25)}.seg button{flex:1;height:36px;border-radius:10px;color:var(--m);font-weight:600;border:1px solid transparent}.seg .on{background:rgba(34,240,255,.16);border-color:rgba(34,240,255,.65);color:#E9FDFF}
+.sw{width:52px;height:30px;border-radius:15px;background:rgba(255,255,255,.18);position:relative;flex:none}.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:#fff;transition:.2s}.sw.on{background:linear-gradient(90deg,#22F0FF,#B26BFF)}.sw.on::after{left:25px}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top"><h1>bgdRadio</h1><button class="ib g" data-open="se" aria-label="Setări">⚙</button></div>
+ <input id="q" class="g" placeholder="Caută stații" aria-label="Caută stații">
+ <button id="sur"></button>
+ <button class="sel g" data-open="co"><span style="flex:1"><small>Țara</small><b id="cn"></b></span>⌄</button>
+ <div class="tabs g"><button data-tab="0" class="on">Categorii</button><button data-tab="1">Favorite</button><button data-tab="2">Recente</button></div>
+ <div id="c"></div>
+</div>
+<div id="mini" class="g" hidden><div class="mi"></div><button id="pp" aria-label="Redă / pauză">▶</button></div>
+<div class="ov" id="co" hidden><div class="wrap"><div class="top"><button class="ib g" data-close aria-label="Înapoi">‹</button><h2>Alege țara</h2><span style="width:44px"></span></div><input id="cq" class="g" placeholder="Scrie numele țării"><div id="cl"></div></div></div>
+<div class="ov" id="se" hidden><div class="wrap"><div class="top"><button class="ib g" data-close aria-label="Înapoi">‹</button><h2>Setări</h2><span style="width:44px"></span></div>
+ <div class="box g"><b>Surprise Me</b><small>Alege de unde vine stația aleasă random.</small><div class="seg"><button data-w="0">Din țara aleasă</button><button data-w="1">Din toată lumea</button></div></div>
+ <div class="box g" style="flex-direction:row;align-items:center"><div style="flex:1"><b>Pornire automată</b><br><small>La deschidere reia ultima stație ascultată (unele browsere cer o atingere pentru sunet).</small></div><button class="sw" id="auto" role="switch" aria-label="Pornire automată"></button></div>
+ <div class="box g"><b>Sursa stațiilor</b><small>Radio Browser (radio-browser.info), gratuit. Aici apar doar stațiile cu stream https, singurele care merg într-o pagină web securizată.</small></div></div></div>
+<audio id="a" preload="none"></audio>
+<script>
+const $=s=>document.querySelector(s),A=$('#a');
+const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const S={cc:LS('cc','RO'),cn:LS('cn','Romania'),world:LS('world',false),auto:LS('auto',false),fav:LS('fav',[]),rec:LS('rec',[]),last:LS('last',null),tab:0,cat:null,list:[],busy:false,cur:null};
+const SV=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
+const api=async p=>{for(const s of SV){try{const r=await fetch(s+p);if(r.ok)return await r.json()}catch(e){}}throw Error('api')};
+const norm=a=>a.filter(s=>s.url_resolved&&s.url_resolved.startsWith('https')&&s.name&&s.name.trim()).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved,fav:(s.favicon||'').replace(/^http:/,'https:'),country:s.country||''}));
+const qs=(cc,x,n)=>`/json/stations/search?hidebroken=true&is_https=true&limit=${n}`+(cc?`&countrycode=${cc}`:'')+x;
+const topSt=cc=>api(qs(cc,'&order=votes&reverse=true',300)).then(norm);
+const byTags=async(cc,t)=>{const r=await Promise.all(t.map(g=>api(qs(cc,`&tag=${encodeURIComponent(g)}&tagExact=true&order=votes&reverse=true`,100)).then(norm).catch(()=>[])));const m=new Map();r.flat().forEach(s=>m.set(s.id,s));return[...m.values()]};
+const rnd=cc=>api(qs(cc,'&order=random',20)).then(norm).then(a=>a[0]);
+const CATS=[['Muzică','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>','#FF4D8D',['music','pop','rock','dance']],['Știri','<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/>','#22F0FF',['news']],['Sport','<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>','#39FFB0',['sports','sport']],['Talk-show','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>','#B26BFF',['talk']],['Clasică & Jazz','<path d="M3 12h3l2-6 4 12 3-9 2 3h4"/>','#FFD23F',['classical','jazz']],['Toate','<path d="M4 6h16M4 12h16M4 18h16"/>','#C8CEEE',null]];
+const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL=['#FF4D8D','#22F0FF','#B26BFF','#39FFB0','#FFD23F'],M=new Map();
+const logo=(s,z=44)=>`<div class="logo" style="--c:${COL[[...s.name].reduce((a,x)=>a+x.charCodeAt(0),0)%5]};width:${z}px;height:${z}px"><b>${E(s.name[0]).toUpperCase()}</b>${s.fav?`<img src="${E(s.fav)}" alt="" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:''}</div>`;
+const row=s=>{M.set(s.id,s);const f=S.fav.some(x=>x.id==s.id);return`<div class="row g" data-id="${E(s.id)}">${logo(s)}<div class="nm"><div>${E(s.name)}</div><small>${E(s.country)}</small></div><button class="ib" data-f="${E(s.id)}" aria-label="Favorit" style="color:${f?'var(--pk)':'var(--m)'}">${f?'♥':'♡'}</button><span class="pl">▶</span></div>`};
+function render(){
+ const q=$('#q').value.trim().toLowerCase();let h='';
+ if(S.tab==0&&!S.cat&&!q)h=`<div class="grid">${CATS.map(c=>`<button class="cat g" data-cat="${c[0]}" style="--c:${c[2]}66;--k:${c[2]}"><svg viewBox="0 0 24 24">${c[1]}</svg>${c[0]}</button>`).join('')}</div>`;
+ else{let l=S.tab==1?S.fav:S.tab==2?S.rec:S.list;if(q)l=l.filter(s=>s.name.toLowerCase().includes(q));
+  h=(S.tab==0&&S.cat?`<button class="back" data-back>‹ ${E(S.cat)}</button>`:'')+(S.tab==0&&S.busy?'<p class="mu">Se încarcă…</p>':l.length?l.map(row).join(''):'<p class="mu">Nicio stație aici.</p>')}
+ $('#c').innerHTML=h;$('#cn').textContent=S.cn;
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==S.tab));
+}
+async function loadCat(n){S.cat=n;S.busy=true;S.list=[];render();const c=CATS.find(x=>x[0]==n);try{S.list=c&&c[3]?await byTags(S.cc,c[3]):await topSt(S.cc)}catch(e){S.list=[]}S.busy=false;render()}
+function meta(s){if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:s.country,artwork:s.fav?[{src:s.fav}]:[]});navigator.mediaSession.setActionHandler('play',()=>A.play());navigator.mediaSession.setActionHandler('pause',()=>A.pause())}
+function mini(msg){const m=$('#mini');if(!S.cur){m.hidden=true;return}m.hidden=false;m.querySelector('.mi').innerHTML=logo(S.cur)+`<div class="nm"><div>${E(S.cur.name)}</div><small>${msg||(A.paused?'În pauză':'Se redă acum')}</small></div>`;$('#pp').textContent=A.paused?'▶':'⏸'}
+function play(s){S.cur=s;A.src=s.url;A.play().catch(()=>{});S.last=s;save('last',s);S.rec=[s,...S.rec.filter(x=>x.id!=s.id)].slice(0,30);save('rec',S.rec);mini();meta(s);if(S.tab==2)render()}
+A.onplay=A.onpause=()=>mini();A.onerror=()=>mini('Stația nu răspunde, încearcă alta');
+$('#pp').onclick=()=>{if(!S.cur)return;if(!A.src)A.src=S.cur.url;A.paused?A.play().catch(()=>{}):A.pause()};
+const SUR='⇄ Surprise Me';$('#sur').textContent=SUR;
+$('#sur').onclick=async()=>{const b=$('#sur');b.textContent='Caut o stație…';try{const s=await rnd(S.world?'':S.cc);if(s)play(s);else b.textContent='Nicio stație, încearcă din nou'}catch(e){b.textContent='Fără conexiune, încearcă din nou'}setTimeout(()=>b.textContent=SUR,1800)};
+let CO=null;
+async function drawC(){if(!CO){$('#cl').innerHTML='<p class="mu">Se încarcă…</p>';try{CO=(await api('/json/countries?hidebroken=true')).filter(c=>c.iso_3166_1&&c.stationcount>0).sort((a,b)=>a.name.localeCompare(b.name))}catch(e){$('#cl').innerHTML='<p class="mu">Fără conexiune.</p>';return}}
+ const q=$('#cq').value.toLowerCase();$('#cl').innerHTML=CO.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<button class="cr${c.iso_3166_1==S.cc?' on':''}" data-cc="${c.iso_3166_1}" data-cn="${E(c.name)}">${E(c.name)}</button>`).join('')}
+function sett(){document.querySelectorAll('[data-w]').forEach(b=>b.classList.toggle('on',(b.dataset.w==1)==S.world));$('#auto').classList.toggle('on',S.auto);$('#auto').setAttribute('aria-checked',S.auto)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-f],[data-cat],[data-back],[data-id],[data-tab],[data-cc],[data-open],[data-close],[data-w],#auto');if(!t)return;const d=t.dataset;
+ if(d.f){const s=M.get(d.f);S.fav=S.fav.some(x=>x.id==s.id)?S.fav.filter(x=>x.id!=s.id):[s,...S.fav];save('fav',S.fav);render()}
+ else if(d.cat)loadCat(d.cat);else if('back' in d){S.cat=null;render()}
+ else if(d.id)play(M.get(d.id));
+ else if(d.tab){S.tab=+d.tab;render()}
+ else if(d.cc){S.cc=d.cc;S.cn=d.cn;save('cc',S.cc);save('cn',S.cn);S.cat=null;t.closest('.ov').hidden=true;render()}
+ else if(d.open){$('#'+d.open).hidden=false;if(d.open=='co')drawC();else sett()}
+ else if('close' in d)t.closest('.ov').hidden=true;
+ else if(d.w){S.world=d.w==1;save('world',S.world);sett()}
+ else if(t.id=='auto'){S.auto=!S.auto;save('auto',S.auto);sett()}});
+$('#q').oninput=()=>{if($('#q').value.trim()&&S.tab==0&&!S.cat)loadCat('Toate');else render()};
+$('#cq').oninput=drawC;
+if(S.auto&&S.last){S.cur=S.last;A.src=S.last.url;A.play().catch(()=>{});mini();meta(S.last)}
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
