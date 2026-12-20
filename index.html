@@ -25,6 +25,7 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 .tabs{display:flex;gap:4px;padding:4px;border-radius:15px}
 .tabs button{flex:1;height:34px;border-radius:11px;color:var(--m);font-weight:600;border:1px solid transparent}
 .tabs .on{background:rgba(34,240,255,.16);border-color:rgba(34,240,255,.65);color:#E9FDFF;box-shadow:0 0 14px rgba(34,240,255,.35)}
+.badge{color:var(--pk);font-size:12px;font-weight:800}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cat{height:84px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-weight:600;border-color:var(--c)}
 .cat svg{width:24px;height:24px;fill:none;stroke:var(--k);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px var(--k))}
@@ -57,7 +58,7 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
  <input id="q" class="g" placeholder="Caută stații" aria-label="Caută stații" hidden>
  <button id="sur"></button>
  <button class="sel g" data-open="co"><span style="flex:1"><small>Țara</small><b id="cn"></b></span>⌄</button>
- <div class="tabs g"><button data-tab="0" class="on">Categorii</button><button data-tab="1">Favorite</button><button data-tab="2">Recente</button></div>
+ <div class="tabs g"><button data-tab="0" class="on">Categorii</button><button data-tab="1">Favorite<span id="fc" class="badge"></span></button><button data-tab="2">Recente</button></div>
  <div id="c"></div>
 </div>
 <div id="mini" class="g" hidden><div class="mi"></div><button id="pp" aria-label="Redă / pauză">▶</button></div>
@@ -71,7 +72,7 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 const $=s=>document.querySelector(s),A=$('#a');
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const S={cc:LS('cc','RO'),cn:LS('cn','Romania'),world:LS('world',false),auto:LS('auto',false),surCat:LS('surcat','Toate'),fav:LS('fav',[]),rec:LS('rec',[]),last:LS('last',null),tab:0,cat:null,list:[],busy:false,cur:null};
-let surToken=0,surTimer=null,surTries=0,surSeen=new Set();
+let surToken=0,surTimer=null,surTries=0,surSeen=new Set(),searchTimer=null,searchToken=0;
 const SV=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
 const api=async p=>{for(const s of SV){try{const r=await fetch(s+p);if(r.ok)return await r.json()}catch(e){}}throw Error('api')};
 const norm=a=>a.filter(s=>s.url_resolved&&s.url_resolved.startsWith('https')&&s.name&&s.name.trim()).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved,fav:(s.favicon||'').replace(/^http:/,'https:'),country:s.country||'',cc:s.countrycode||''}));
@@ -123,12 +124,29 @@ const row=s=>{M.set(s.id,s);const f=S.fav.some(x=>x.id==s.id);return`<div class=
 function render(){
  const q=$('#q').value.trim().toLowerCase();let h='';
  if(S.tab==0&&!S.cat&&!q)h=`<div class="grid">${CATS.map(c=>`<button class="cat g" data-cat="${c[0]}" style="--c:${c[2]}66;--k:${c[2]}"><svg viewBox="0 0 24 24">${c[1]}</svg>${c[0]}</button>`).join('')}</div>`;
- else{let l=S.tab==1?S.fav:S.tab==2?S.rec:S.list;if(q)l=l.filter(s=>s.name.toLowerCase().includes(q));
-  h=(S.tab==0&&S.cat?`<button class="back" data-back><span class="bi">‹</span><span>Înapoi la categorii<small>${E(S.cat)}</small></span></button>`:'')+(S.tab==0&&S.busy?'<p class="mu">Se încarcă…</p>':l.length?l.map(row).join(''):'<p class="mu">Nicio stație aici.</p>')}
- $('#c').innerHTML=h;$('#cn').textContent=S.cn;
+ else{let l=S.tab==1?S.fav:S.tab==2?S.rec:S.list;
+  if(q&&S.tab==0)l=l.filter(s=>((s.name||'')+' '+(s.country||'')).toLowerCase().includes(q));
+  const empty=S.tab==1?'Nicio stație la favorite. Apasă ♥ lângă o stație.':S.tab==2?'Nicio stație recentă.':'Nicio stație aici.';
+  h=(S.tab==0&&S.cat?`<button class="back" data-back><span class="bi">‹</span><span>Înapoi la categorii<small>${E(S.cat)}</small></span></button>`:'')+(S.tab==0&&S.busy?'<p class="mu">Se încarcă…</p>':l.length?l.map(row).join(''):`<p class="mu">${empty}</p>`)}
+ $('#c').innerHTML=h;$('#cn').textContent=S.cn;$('#fc').textContent=S.fav.length?' '+S.fav.length:'';
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==S.tab));
 }
 async function loadCat(n){S.cat=n;S.busy=true;S.list=[];render();const c=CATS.find(x=>x[0]==n);try{S.list=c&&c[3]?await byTags(S.cc,c[3]):await topSt(S.cc)}catch(e){S.list=[]}S.busy=false;render()}
+// Căutare globală: fără countrycode, deci toate țările. API-ul face filtrarea
+// după nume, iar filtrul local e case-insensitive (toLowerCase pe ambele părți).
+async function searchSt(q){try{return norm(await api(qs('',`&name=${encodeURIComponent(q)}&order=votes&reverse=true`,60)))}catch(e){return []}}
+function doSearch(){
+ const q=$('#q').value.trim();
+ clearTimeout(searchTimer);
+ const token=++searchToken;
+ if(!q){S.busy=false;S.list=[];render();return}
+ S.tab=0;S.cat=null;S.busy=true;S.list=[];render();
+ searchTimer=setTimeout(async()=>{
+  const list=await searchSt(q);
+  if(token!==searchToken)return;
+  S.list=list;S.busy=false;render();
+ },280);
+}
 function meta(s){if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:s.country,artwork:s.fav?[{src:s.fav}]:[]});navigator.mediaSession.setActionHandler('play',()=>A.play());navigator.mediaSession.setActionHandler('pause',()=>A.pause())}
 function mini(msg){
  const m=$('#mini');if(!S.cur){m.hidden=true;return}
@@ -201,17 +219,17 @@ function sett(){
 document.addEventListener('click',e=>{const t=e.target.closest('[data-f],[data-mf],[data-cat],[data-back],[data-id],[data-tab],[data-cc],[data-open],[data-close],[data-w],[data-sc],#auto');if(!t)return;const d=t.dataset;
  if(d.f){toggleFav(M.get(d.f));if(S.tab!=1)render()}
  else if(d.mf){toggleFav(M.get(d.mf)||S.cur)}
- else if(d.cat)loadCat(d.cat);else if('back' in d){S.cat=null;render()}
+ else if(d.cat){searchToken++;$('#q').value='';$('#q').hidden=true;loadCat(d.cat)}else if('back' in d){S.cat=null;render()}
  else if(d.id)play(M.get(d.id));
- else if(d.tab){S.tab=+d.tab;render()}
- else if(d.cc){S.cc=d.cc;S.cn=d.cn;save('cc',S.cc);save('cn',S.cn);S.cat=null;t.closest('.ov').hidden=true;render()}
+ else if(d.tab){searchToken++;S.tab=+d.tab;render()}
+ else if(d.cc){searchToken++;S.cc=d.cc;S.cn=d.cn;save('cc',S.cc);save('cn',S.cn);S.cat=null;t.closest('.ov').hidden=true;render()}
  else if(d.open){$('#'+d.open).hidden=false;if(d.open=='co')drawC();else sett()}
  else if('close' in d)t.closest('.ov').hidden=true;
  else if(d.w){S.world=d.w==1;save('world',S.world);sett()}
  else if(d.sc){S.surCat=d.sc;save('surcat',S.surCat);sett()}
  else if(t.id=='auto'){S.auto=!S.auto;save('auto',S.auto);sett()}});
-$('#sqi').onclick=()=>{const q=$('#q');q.hidden=!q.hidden;if(q.hidden){q.value='';render()}else q.focus()};
-$('#q').oninput=()=>{if($('#q').value.trim()&&S.tab==0&&!S.cat)loadCat('Toate');else render()};
+$('#sqi').onclick=()=>{const q=$('#q');q.hidden=!q.hidden;if(q.hidden){q.value='';doSearch()}else q.focus()};
+$('#q').oninput=doSearch;
 $('#cq').oninput=drawC;
 if(S.auto&&S.last){S.cur=S.last;A.src=S.last.url;A.play().catch(()=>{});mini();meta(S.last)}
 render();loadCountries();
