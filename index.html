@@ -33,9 +33,12 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 .pl{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none;color:var(--cy);background:rgba(34,240,255,.12);border:1px solid rgba(34,240,255,.5);box-shadow:0 0 12px rgba(34,240,255,.35)}
 .logo{position:relative;border-radius:13px;overflow:hidden;display:grid;place-items:center;flex:none;color:#0A0716;font-size:20px;background:linear-gradient(135deg,var(--c),rgba(255,255,255,.35))}
 .logo img{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#F2F4FF;padding:4px}.logo.ok img{display:block}
-.back{color:var(--cy);font-weight:600;padding:4px 0;text-align:left}
+.back{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 16px;border-radius:14px;text-align:left;color:#E9FDFF;font-weight:700;font-size:16px;background:rgba(34,240,255,.14);border:1px solid rgba(34,240,255,.6);box-shadow:0 0 16px rgba(34,240,255,.28),inset 0 1px 0 rgba(255,255,255,.16)}
+.back .bi{width:32px;height:32px;border-radius:16px;display:grid;place-items:center;flex:none;font-size:24px;line-height:1;border:1px solid rgba(34,240,255,.7);background:rgba(34,240,255,.16)}
+.back small{display:block;color:var(--cy);font-size:12px;font-weight:600}
 #mini{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:456px;margin:auto;height:72px;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:20px;border-color:rgba(255,61,203,.55);box-shadow:0 0 22px rgba(255,61,203,.3)}
-#mini .mi{display:flex;align-items:center;gap:12px;flex:1;min-width:0}#mini small{color:#FF8FD8}
+#mini .mi{display:flex;align-items:center;gap:12px;flex:1;min-width:0}#mini small{color:#FF8FD8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mif{width:40px;height:40px;border-radius:20px;flex:none;display:grid;place-items:center;font-size:23px;line-height:1;background:rgba(255,77,141,.12);border:1px solid rgba(255,77,141,.35)}
 #pp{width:48px;height:48px;border-radius:24px;color:#0A0716;font-size:20px;background:linear-gradient(135deg,#22F0FF,#B26BFF);box-shadow:0 0 18px rgba(34,240,255,.55)}
 .ov{position:fixed;inset:0;z-index:5;overflow:auto;background:#070612}.ov[hidden],#mini[hidden]{display:none}
 .cr{display:block;width:100%;text-align:left;padding:14px 12px;border-radius:13px;font-size:16px}.cr.on{background:rgba(34,240,255,.14);color:#E9FDFF;font-weight:600}
@@ -97,13 +100,20 @@ function render(){
  const q=$('#q').value.trim().toLowerCase();let h='';
  if(S.tab==0&&!S.cat&&!q)h=`<div class="grid">${CATS.map(c=>`<button class="cat g" data-cat="${c[0]}" style="--c:${c[2]}66;--k:${c[2]}"><svg viewBox="0 0 24 24">${c[1]}</svg>${c[0]}</button>`).join('')}</div>`;
  else{let l=S.tab==1?S.fav:S.tab==2?S.rec:S.list;if(q)l=l.filter(s=>s.name.toLowerCase().includes(q));
-  h=(S.tab==0&&S.cat?`<button class="back" data-back>‹ ${E(S.cat)}</button>`:'')+(S.tab==0&&S.busy?'<p class="mu">Se încarcă…</p>':l.length?l.map(row).join(''):'<p class="mu">Nicio stație aici.</p>')}
+  h=(S.tab==0&&S.cat?`<button class="back" data-back><span class="bi">‹</span><span>Înapoi la categorii<small>${E(S.cat)}</small></span></button>`:'')+(S.tab==0&&S.busy?'<p class="mu">Se încarcă…</p>':l.length?l.map(row).join(''):'<p class="mu">Nicio stație aici.</p>')}
  $('#c').innerHTML=h;$('#cn').textContent=S.cn;
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==S.tab));
 }
 async function loadCat(n){S.cat=n;S.busy=true;S.list=[];render();const c=CATS.find(x=>x[0]==n);try{S.list=c&&c[3]?await byTags(S.cc,c[3]):await topSt(S.cc)}catch(e){S.list=[]}S.busy=false;render()}
 function meta(s){if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:s.country,artwork:s.fav?[{src:s.fav}]:[]});navigator.mediaSession.setActionHandler('play',()=>A.play());navigator.mediaSession.setActionHandler('pause',()=>A.pause())}
-function mini(msg){const m=$('#mini');if(!S.cur){m.hidden=true;return}m.hidden=false;m.querySelector('.mi').innerHTML=logo(S.cur)+`<div class="nm"><div>${E(S.cur.name)}</div><small>${msg||(A.paused?'În pauză':'Se redă acum')}</small></div>`;$('#pp').textContent=A.paused?'▶':'⏸'}
+function mini(msg){
+ const m=$('#mini');if(!S.cur){m.hidden=true;return}
+ m.hidden=false;
+ const s=S.cur,f=S.fav.some(x=>x.id==s.id);
+ m.querySelector('.mi').innerHTML=logo(s)+`<div class="nm"><div>${E(s.name)}</div><small>${E(s.country||'—')} · ${msg||(A.paused?'În pauză':'Se redă acum')}</small></div><button class="mif" data-mf="${E(s.id)}" aria-label="Favorit" style="color:${f?'var(--pk)':'var(--m)'}">${f?'♥':'♡'}</button>`;
+ $('#pp').textContent=A.paused?'▶':'⏸';
+}
+function toggleFav(s){if(!s)return;S.fav=S.fav.some(x=>x.id==s.id)?S.fav.filter(x=>x.id!=s.id):[s,...S.fav];save('fav',S.fav);mini();if(S.tab==1)render()}
 function play(s){S.cur=s;A.src=s.url;A.play().catch(()=>{});S.last=s;save('last',s);S.rec=[s,...S.rec.filter(x=>x.id!=s.id)].slice(0,30);save('rec',S.rec);mini();meta(s);if(S.tab==2)render()}
 A.onplay=A.onpause=()=>{if(!surToken)mini()};
 A.onplaying=()=>{if(surToken)surStop()};
@@ -139,8 +149,9 @@ let CO=null;
 async function drawC(){if(!CO){$('#cl').innerHTML='<p class="mu">Se încarcă…</p>';try{CO=(await api('/json/countries?hidebroken=true')).filter(c=>c.iso_3166_1&&c.stationcount>0).sort((a,b)=>a.name.localeCompare(b.name))}catch(e){$('#cl').innerHTML='<p class="mu">Fără conexiune.</p>';return}}
  const q=$('#cq').value.toLowerCase();$('#cl').innerHTML=CO.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<button class="cr${c.iso_3166_1==S.cc?' on':''}" data-cc="${c.iso_3166_1}" data-cn="${E(c.name)}">${E(c.name)}</button>`).join('')}
 function sett(){document.querySelectorAll('[data-w]').forEach(b=>b.classList.toggle('on',(b.dataset.w==1)==S.world));$('#auto').classList.toggle('on',S.auto);$('#auto').setAttribute('aria-checked',S.auto)}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-f],[data-cat],[data-back],[data-id],[data-tab],[data-cc],[data-open],[data-close],[data-w],#auto');if(!t)return;const d=t.dataset;
- if(d.f){const s=M.get(d.f);S.fav=S.fav.some(x=>x.id==s.id)?S.fav.filter(x=>x.id!=s.id):[s,...S.fav];save('fav',S.fav);render()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-f],[data-mf],[data-cat],[data-back],[data-id],[data-tab],[data-cc],[data-open],[data-close],[data-w],#auto');if(!t)return;const d=t.dataset;
+ if(d.f){toggleFav(M.get(d.f));if(S.tab!=1)render()}
+ else if(d.mf){toggleFav(M.get(d.mf)||S.cur)}
  else if(d.cat)loadCat(d.cat);else if('back' in d){S.cat=null;render()}
  else if(d.id)play(M.get(d.id));
  else if(d.tab){S.tab=+d.tab;render()}
