@@ -40,6 +40,8 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 #mini .mi{display:flex;align-items:center;gap:12px;flex:1;min-width:0}#mini small{color:#FF8FD8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mif{width:40px;height:40px;border-radius:20px;flex:none;display:grid;place-items:center;font-size:23px;line-height:1;background:rgba(255,77,141,.12);border:1px solid rgba(255,77,141,.35)}
 .fl{display:inline-block;min-width:19px;font-size:14px;vertical-align:-1px}
+#fx{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:hidden}
+.pt{position:absolute;border-radius:50%;will-change:transform,opacity;box-shadow:0 0 10px currentColor;background:currentColor}
 #pp{width:48px;height:48px;border-radius:24px;color:#0A0716;font-size:20px;background:linear-gradient(135deg,#22F0FF,#B26BFF);box-shadow:0 0 18px rgba(34,240,255,.55)}
 .ov{position:fixed;inset:0;z-index:5;overflow:auto;background:#070612}.ov[hidden],#mini[hidden]{display:none}
 .cr{display:block;width:100%;text-align:left;padding:14px 12px;border-radius:13px;font-size:16px}.cr.on{background:rgba(34,240,255,.14);color:#E9FDFF;font-weight:600}
@@ -59,6 +61,7 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
  <div id="c"></div>
 </div>
 <div id="mini" class="g" hidden><div class="mi"></div><button id="pp" aria-label="Redă / pauză">▶</button></div>
+<div id="fx" aria-hidden="true"></div>
 <div class="ov" id="co" hidden><div class="wrap"><div class="top"><button class="ib g" data-close aria-label="Înapoi">‹</button><h2>Alege țara</h2><span style="width:44px"></span></div><input id="cq" class="g" placeholder="Scrie numele țării"><div id="cl"></div></div></div>
 <div class="ov" id="se" hidden><div class="wrap"><div class="top"><button class="ib g" data-close aria-label="Înapoi">‹</button><h2>Setări</h2><span style="width:44px"></span></div>
  <div class="box g"><b>Surprise Me</b><small>Alege de unde vine stația random și din ce categorie.</small><div class="seg"><button data-w="0">Din țara aleasă</button><button data-w="1">Din toată lumea</button></div><small style="margin-top:4px">Categorie:</small><div class="chips" id="sc"></div></div>
@@ -165,7 +168,28 @@ async function pickSurprise(token){
  clearTimeout(surTimer);
  surTimer=setTimeout(()=>{if(token===surToken)surFail()},SUR_MS);
 }
-$('#sur').onclick=()=>{clearTimeout(surTimer);surSeen=new Set();surTries=0;surToken++;pickSurprise(surToken)};
+const FX=$('#fx');
+function burst(){
+ const b=$('#sur'),r=b.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ b.animate([{transform:'scale(1)'},{transform:'scale(.965)'},{transform:'scale(1)'}],{duration:240,easing:'ease-out'});
+ const cols=['#22F0FF','#B26BFF','#FF3DCB','#39FFB0','#FFD23F','#FFFFFF'];
+ const n=matchMedia('(prefers-reduced-motion: reduce)').matches?18:54;
+ for(let i=0;i<n;i++){
+  const p=document.createElement('i');
+  p.className='pt';
+  const sz=3+Math.random()*6;
+  p.style.cssText=`left:${cx}px;top:${cy}px;width:${sz}px;height:${sz}px;color:${cols[i%cols.length]}`;
+  FX.appendChild(p);
+  const a=(i/n)*Math.PI*2+Math.random()*.35,d=70+Math.random()*Math.min(r.width*.55,190);
+  const dx=Math.cos(a)*d,dy=Math.sin(a)*d;
+  p.animate([
+   {transform:'translate(-50%,-50%) scale(.3)',opacity:1},
+   {transform:`translate(-50%,-50%) translate(${dx*.62}px,${dy*.62-16}px) scale(1)`,opacity:1,offset:.45},
+   {transform:`translate(-50%,-50%) translate(${dx}px,${dy+46}px) scale(.15)`,opacity:0}
+  ],{duration:620+Math.random()*480,easing:'cubic-bezier(.12,.72,.28,1)'}).onfinish=()=>p.remove();
+ }
+}
+$('#sur').onclick=()=>{burst();clearTimeout(surTimer);surSeen=new Set();surTries=0;surToken++;pickSurprise(surToken)};
 let CO=null;
 async function drawC(){if(!CO){$('#cl').innerHTML='<p class="mu">Se încarcă…</p>';try{CO=(await api('/json/countries?hidebroken=true')).filter(c=>c.iso_3166_1&&c.stationcount>0).sort((a,b)=>a.name.localeCompare(b.name))}catch(e){$('#cl').innerHTML='<p class="mu">Fără conexiune.</p>';return}}
  const q=$('#cq').value.toLowerCase();$('#cl').innerHTML=CO.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<button class="cr${c.iso_3166_1==S.cc?' on':''}" data-cc="${c.iso_3166_1}" data-cn="${E(c.name)}">${flag({cc:c.iso_3166_1})} ${E(c.name)}</button>`).join('')}
