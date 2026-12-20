@@ -26,9 +26,12 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 .tabs button{flex:1;height:34px;border-radius:11px;color:var(--m);font-weight:600;border:1px solid transparent}
 .tabs .on{background:rgba(34,240,255,.16);border-color:rgba(34,240,255,.65);color:#E9FDFF;box-shadow:0 0 14px rgba(34,240,255,.35)}
 .badge{color:var(--pk);font-size:12px;font-weight:800}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cat{height:84px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-weight:600;border-color:var(--c)}
-.cat svg{width:24px;height:24px;fill:none;stroke:var(--k);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px var(--k))}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cat{height:74px;padding:9px 10px;border-radius:14px;font-size:12px;line-height:1.15;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-weight:600;border-color:var(--c)}
+.cat svg{width:20px;height:20px;fill:none;stroke:var(--k);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px var(--k))}
+#reco:empty{display:none}
+.reco{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.reco .nm small{color:var(--m)}
 .row{display:flex;align-items:center;gap:12px;padding:8px 6px 8px 10px;min-height:60px;margin-bottom:8px;cursor:pointer}
 .nm{flex:1;min-width:0}.nm div{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none;color:var(--cy);background:rgba(34,240,255,.12);border:1px solid rgba(34,240,255,.5);box-shadow:0 0 12px rgba(34,240,255,.35)}
@@ -58,8 +61,9 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
  <input id="q" class="g" placeholder="Caută stații" aria-label="Caută stații" hidden>
  <button id="sur"></button>
  <button class="sel g" data-open="co"><span style="flex:1"><small>Țara</small><b id="cn"></b></span>⌄</button>
- <div class="tabs g"><button data-tab="0" class="on">Categorii</button><button data-tab="1">Favorite<span id="fc" class="badge"></span></button><button data-tab="2">Recente</button></div>
+ <div class="tabs g"><button data-tab="1">Favorite<span id="fc" class="badge"></span></button><button data-tab="0">Categorii</button><button data-tab="2">Recente</button></div>
  <div id="c"></div>
+ <div id="reco"></div>
 </div>
 <div id="mini" class="g" hidden><div class="mi"></div><button id="pp" aria-label="Redă / pauză">▶</button></div>
 <div id="fx" aria-hidden="true"></div>
@@ -71,7 +75,7 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 <script>
 const $=s=>document.querySelector(s),A=$('#a');
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-const S={cc:LS('cc','RO'),cn:LS('cn','Romania'),world:LS('world',false),auto:LS('auto',false),surCat:LS('surcat','Toate'),fav:LS('fav',[]),rec:LS('rec',[]),last:LS('last',null),tab:0,cat:null,list:[],busy:false,cur:null};
+const S={cc:LS('cc','RO'),cn:LS('cn','Romania'),world:LS('world',false),auto:LS('auto',false),surCat:LS('surcat','Toate'),fav:LS('fav',[]),rec:LS('rec',[]),last:LS('last',null),tab:LS('fav',[]).length?1:0,cat:null,list:[],busy:false,cur:null,reco:null};
 let surToken=0,surTimer=null,surTries=0,surSeen=new Set(),searchTimer=null,searchToken=0;
 const SV=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
 const api=async p=>{for(const s of SV){try{const r=await fetch(s+p);if(r.ok)return await r.json()}catch(e){}}throw Error('api')};
@@ -130,6 +134,8 @@ function render(){
   h=(S.tab==0&&S.cat?`<button class="back" data-back><span class="bi">‹</span><span>Înapoi la categorii<small>${E(S.cat)}</small></span></button>`:'')+(S.tab==0&&S.busy?'<p class="mu">Se încarcă…</p>':l.length?l.map(row).join(''):`<p class="mu">${empty}</p>`)}
  $('#c').innerHTML=h;$('#cn').textContent=S.cn;$('#fc').textContent=S.fav.length?' '+S.fav.length:'';
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab==S.tab));
+ if(S.tab==0&&!S.cat&&!q){renderReco();if(!S.reco&&!recoLoading)loadReco()}
+ else $('#reco').innerHTML='';
 }
 async function loadCat(n){S.cat=n;S.busy=true;S.list=[];render();const c=CATS.find(x=>x[0]==n);try{S.list=c&&c[3]?await byTags(S.cc,c[3]):await topSt(S.cc)}catch(e){S.list=[]}S.busy=false;render()}
 // Căutare globală: fără countrycode, deci toate țările. API-ul face filtrarea
@@ -147,6 +153,21 @@ function doSearch(){
   S.list=list;S.busy=false;render();
  },280);
 }
+// Recomandare random afișată sub gridul de categorii.
+let recoLoading=false;
+async function loadReco(){
+ if(recoLoading||S.reco)return;
+ recoLoading=true;
+ $('#reco').innerHTML='<div class="reco g"><span class="mu">Caut o recomandare…</span></div>';
+ const s=await rnd(S.cc);
+ S.reco=s||null;recoLoading=false;renderReco();
+}
+function renderReco(){
+ const box=$('#reco');
+ if(S.tab!=0||S.cat||$('#q').value.trim()||!S.reco){box.innerHTML='';return}
+ const s=S.reco;M.set(s.id,s);
+ box.innerHTML=`<div class="reco g" data-rec="${E(s.id)}">${logo(s,40)}<div class="nm"><div>${E(s.name)}</div><small>${flag(s)?flag(s)+' ':''}${E(s.country)} · recomandată</small></div><span class="pl">▶</span></div>`;
+}
 function meta(s){if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:s.country,artwork:s.fav?[{src:s.fav}]:[]});navigator.mediaSession.setActionHandler('play',()=>A.play());navigator.mediaSession.setActionHandler('pause',()=>A.pause())}
 function mini(msg){
  const m=$('#mini');if(!S.cur){m.hidden=true;return}
@@ -155,7 +176,7 @@ function mini(msg){
  m.querySelector('.mi').innerHTML=logo(s)+`<div class="nm"><div>${E(s.name)}</div><small><span class="fl">${flag(s)}</span>${msg||(A.paused?'În pauză':'Se redă acum')}</small></div><button class="mif" data-mf="${E(s.id)}" aria-label="Favorit" style="color:${f?'var(--pk)':'var(--m)'}">${f?'♥':'♡'}</button>`;
  $('#pp').textContent=A.paused?'▶':'⏸';
 }
-function toggleFav(s){if(!s)return;S.fav=S.fav.some(x=>x.id==s.id)?S.fav.filter(x=>x.id!=s.id):[s,...S.fav];save('fav',S.fav);mini();if(S.tab==1)render()}
+function toggleFav(s){if(!s)return;S.fav=S.fav.some(x=>x.id==s.id)?S.fav.filter(x=>x.id!=s.id):[s,...S.fav];save('fav',S.fav);if(S.tab==1&&!S.fav.length)S.tab=0;mini();if(S.tab==1||S.tab==0)render()}
 function play(s){S.cur=s;A.src=s.url;A.play().catch(()=>{});S.last=s;save('last',s);S.rec=[s,...S.rec.filter(x=>x.id!=s.id)].slice(0,30);save('rec',S.rec);mini();meta(s);if(S.tab==2)render()}
 A.onplay=A.onpause=()=>{if(!surToken)mini()};
 A.onplaying=()=>{if(surToken)surStop()};
@@ -216,13 +237,14 @@ function sett(){
  $('#auto').classList.toggle('on',S.auto);$('#auto').setAttribute('aria-checked',S.auto);
  $('#sc').innerHTML=['Toate',...CATS.filter(c=>c[0]!='Toate').map(c=>c[0])].map(n=>`<button class="chip${n==S.surCat?' on':''}" data-sc="${E(n)}">${n=='Toate'?'Toate categoriile':E(n)}</button>`).join('');
 }
-document.addEventListener('click',e=>{const t=e.target.closest('[data-f],[data-mf],[data-cat],[data-back],[data-id],[data-tab],[data-cc],[data-open],[data-close],[data-w],[data-sc],#auto');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-f],[data-mf],[data-cat],[data-back],[data-id],[data-tab],[data-cc],[data-open],[data-close],[data-w],[data-sc],[data-rec],#auto');if(!t)return;const d=t.dataset;
  if(d.f){toggleFav(M.get(d.f));if(S.tab!=1)render()}
  else if(d.mf){toggleFav(M.get(d.mf)||S.cur)}
+ else if(d.rec){const s=M.get(d.rec);if(s){play(s);S.reco=null;$('#reco').innerHTML='';loadReco()}}
  else if(d.cat){searchToken++;$('#q').value='';$('#q').hidden=true;loadCat(d.cat)}else if('back' in d){S.cat=null;render()}
  else if(d.id)play(M.get(d.id));
  else if(d.tab){searchToken++;S.tab=+d.tab;render()}
- else if(d.cc){searchToken++;S.cc=d.cc;S.cn=d.cn;save('cc',S.cc);save('cn',S.cn);S.cat=null;t.closest('.ov').hidden=true;render()}
+ else if(d.cc){searchToken++;S.cc=d.cc;S.cn=d.cn;save('cc',S.cc);save('cn',S.cn);S.cat=null;S.reco=null;t.closest('.ov').hidden=true;render()}
  else if(d.open){$('#'+d.open).hidden=false;if(d.open=='co')drawC();else sett()}
  else if('close' in d)t.closest('.ov').hidden=true;
  else if(d.w){S.world=d.w==1;save('world',S.world);sett()}
