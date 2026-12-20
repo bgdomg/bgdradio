@@ -64,13 +64,30 @@ small,.mu{color:var(--m);font-size:13px}.sel small{display:block;font-size:12px}
 const $=s=>document.querySelector(s),A=$('#a');
 const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const S={cc:LS('cc','RO'),cn:LS('cn','Romania'),world:LS('world',false),auto:LS('auto',false),fav:LS('fav',[]),rec:LS('rec',[]),last:LS('last',null),tab:0,cat:null,list:[],busy:false,cur:null};
+let surToken=0,surTimer=null,surTries=0,surSeen=new Set();
 const SV=['https://de1.api.radio-browser.info','https://nl1.api.radio-browser.info','https://at1.api.radio-browser.info'];
 const api=async p=>{for(const s of SV){try{const r=await fetch(s+p);if(r.ok)return await r.json()}catch(e){}}throw Error('api')};
 const norm=a=>a.filter(s=>s.url_resolved&&s.url_resolved.startsWith('https')&&s.name&&s.name.trim()).map(s=>({id:s.stationuuid,name:s.name.trim(),url:s.url_resolved,fav:(s.favicon||'').replace(/^http:/,'https:'),country:s.country||''}));
-const qs=(cc,x,n)=>`/json/stations/search?hidebroken=true&is_https=true&limit=${n}`+(cc?`&countrycode=${cc}`:'')+x;
+// Parametru unic: fără el API-ul Radio Browser ignoră order=random și
+// returnează aceeași listă (răspuns cached), deci butonul alegea mereu aceeași stație.
+const qs=(cc,x,n)=>`/json/stations/search?hidebroken=true&is_https=true&limit=${n}&_=${Date.now()}${Math.floor(Math.random()*1e5)}`+(cc?`&countrycode=${cc}`:'')+x;
 const topSt=cc=>api(qs(cc,'&order=votes&reverse=true',300)).then(norm);
 const byTags=async(cc,t)=>{const r=await Promise.all(t.map(g=>api(qs(cc,`&tag=${encodeURIComponent(g)}&tagExact=true&order=votes&reverse=true`,100)).then(norm).catch(()=>[])));const m=new Map();r.flat().forEach(s=>m.set(s.id,s));return[...m.values()]};
-const rnd=cc=>api(qs(cc,'&order=random',20)).then(norm).then(a=>a[0]);
+const rnd=async cc=>{
+ const servers=[...SV].sort(()=>Math.random()-.5);
+ const skip=new Set([S.cur?.id,...surSeen].filter(Boolean));
+ for(const s of servers){
+  try{
+   const r=await fetch(s+qs(cc,'&order=random',30),{cache:'no-store'});
+   if(!r.ok)continue;
+   const all=norm(await r.json());
+   const fresh=all.filter(x=>!skip.has(x.id));
+   const pool=fresh.length?fresh:all;
+   if(pool.length)return pool[Math.floor(Math.random()*pool.length)];
+  }catch(e){}
+ }
+ return null;
+};
 const CATS=[['Muzică','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>','#FF4D8D',['music','pop','rock','dance']],['Știri','<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/>','#22F0FF',['news']],['Sport','<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>','#39FFB0',['sports','sport']],['Talk-show','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>','#B26BFF',['talk']],['Clasică & Jazz','<path d="M3 12h3l2-6 4 12 3-9 2 3h4"/>','#FFD23F',['classical','jazz']],['Toate','<path d="M4 6h16M4 12h16M4 18h16"/>','#C8CEEE',null]];
 const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COL=['#FF4D8D','#22F0FF','#B26BFF','#39FFB0','#FFD23F'],M=new Map();
@@ -88,10 +105,36 @@ async function loadCat(n){S.cat=n;S.busy=true;S.list=[];render();const c=CATS.fi
 function meta(s){if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:s.country,artwork:s.fav?[{src:s.fav}]:[]});navigator.mediaSession.setActionHandler('play',()=>A.play());navigator.mediaSession.setActionHandler('pause',()=>A.pause())}
 function mini(msg){const m=$('#mini');if(!S.cur){m.hidden=true;return}m.hidden=false;m.querySelector('.mi').innerHTML=logo(S.cur)+`<div class="nm"><div>${E(S.cur.name)}</div><small>${msg||(A.paused?'În pauză':'Se redă acum')}</small></div>`;$('#pp').textContent=A.paused?'▶':'⏸'}
 function play(s){S.cur=s;A.src=s.url;A.play().catch(()=>{});S.last=s;save('last',s);S.rec=[s,...S.rec.filter(x=>x.id!=s.id)].slice(0,30);save('rec',S.rec);mini();meta(s);if(S.tab==2)render()}
-A.onplay=A.onpause=()=>mini();A.onerror=()=>mini('Stația nu răspunde, încearcă alta');
+A.onplay=A.onpause=()=>{if(!surToken)mini()};
+A.onplaying=()=>{if(surToken)surStop()};
+A.onerror=()=>{if(!surToken||surLoading)return;surFail()};
 $('#pp').onclick=()=>{if(!S.cur)return;if(!A.src)A.src=S.cur.url;A.paused?A.play().catch(()=>{}):A.pause()};
-const SUR='⇄ Surprise Me';$('#sur').textContent=SUR;
-$('#sur').onclick=async()=>{const b=$('#sur');b.textContent='Caut o stație…';try{const s=await rnd(S.world?'':S.cc);if(s)play(s);else b.textContent='Nicio stație, încearcă din nou'}catch(e){b.textContent='Fără conexiune, încearcă din nou'}setTimeout(()=>b.textContent=SUR,1800)};
+const SUR='⇄ Surprise Me',SUR_MS=5000,SUR_MAX=8;
+let surLoading=false;
+$('#sur').textContent=SUR;
+function surStop(){clearTimeout(surTimer);surToken=0;$('#sur').textContent=SUR;mini()}
+function surFail(){if(!surToken)return;clearTimeout(surTimer);mini('Nu răspunde, încerc alta…');pickSurprise(surToken)}
+async function pickSurprise(token){
+ if(token!==surToken)return;
+ const b=$('#sur');
+ b.textContent=surTries?`Caut alta… ${surTries+1}/${SUR_MAX}`:'Caut o stație…';
+ surLoading=true;
+ let s=null;
+ try{s=await Promise.race([rnd(S.world?'':S.cc),new Promise(r=>setTimeout(()=>r(null),SUR_MS))])}catch(e){}
+ surLoading=false;
+ if(token!==surToken)return;
+ if(!s||surTries>=SUR_MAX){
+  clearTimeout(surTimer);
+  b.textContent=s?'Nicio stație nu răspunde':'Fără conexiune, încearcă din nou';
+  setTimeout(()=>{if(token===surToken){b.textContent=SUR;surToken=0}},2200);
+  return;
+ }
+ surTries++;surSeen.add(s.id);
+ play(s);mini('Se conectează…');
+ clearTimeout(surTimer);
+ surTimer=setTimeout(()=>{if(token===surToken)surFail()},SUR_MS);
+}
+$('#sur').onclick=()=>{clearTimeout(surTimer);surSeen=new Set();surTries=0;surToken++;pickSurprise(surToken)};
 let CO=null;
 async function drawC(){if(!CO){$('#cl').innerHTML='<p class="mu">Se încarcă…</p>';try{CO=(await api('/json/countries?hidebroken=true')).filter(c=>c.iso_3166_1&&c.stationcount>0).sort((a,b)=>a.name.localeCompare(b.name))}catch(e){$('#cl').innerHTML='<p class="mu">Fără conexiune.</p>';return}}
  const q=$('#cq').value.toLowerCase();$('#cl').innerHTML=CO.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<button class="cr${c.iso_3166_1==S.cc?' on':''}" data-cc="${c.iso_3166_1}" data-cn="${E(c.name)}">${E(c.name)}</button>`).join('')}
